@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Script Injector</title>
+  <link rel="stylesheet" href="popup.css" />
+</head>
+<body>
+  <div id="app">
+    <header>
+      <div class="brand">
+        <img src="icons/icon48.png" alt="" />
+        <span>Script Injector</span>
+      </div>
+      <div class="domain-pill" id="currentDomain">—</div>
+    </header>
+
+    <nav class="tabs">
+      <button class="tab-btn active" data-tab="site">This Site</button>
+      <button class="tab-btn" data-tab="all">All Scripts</button>
+      <button class="tab-btn" data-tab="quick">Quick Run</button>
+      <button class="tab-btn" data-tab="remover">Remover</button>
+    </nav>
+
+    <main id="viewSite" class="view active">
+      <div class="section-label">Scripts run / auto-run here</div>
+      <div id="siteList" class="script-list"></div>
+      <button class="primary-btn" id="newScriptForSite">+ New script for this site</button>
+    </main>
+
+    <main id="viewAll" class="view">
+      <input type="text" id="searchAll" placeholder="Search scripts…" class="search-box" />
+      <div id="allList" class="script-list"></div>
+      <button class="primary-btn" id="newScriptGlobal">+ New script</button>
+    </main>
+
+    <main id="viewQuick" class="view">
+      <div class="section-label">Run JavaScript once on this page (not saved)</div>
+      <textarea id="quickCode" class="code-area" placeholder="document.body.style.border = '4px solid red';"></textarea>
+      <div class="row">
+        <label class="world-label">
+          World:
+          <select id="quickWorld">
+            <option value="ISOLATED">Isolated (safer, has extFetch)</option>
+            <option value="MAIN">Main (full page access)</option>
+          </select>
+        </label>
+      </div>
+      <input type="text" id="quickIframeSel" placeholder="IFRAMESEL (optional) — e.g. .watch-iframe" class="text-input" />
+      <button class="primary-btn" id="quickRunBtn">▶ Run Once</button>
+      <button class="secondary-btn" id="quickSaveBtn">Save as script…</button>
+    </main>
+
+    <main id="viewRemover" class="view">
+      <div class="section-label">Element remover — <span id="removerDomainLabel">this domain</span></div>
+      <div class="hint">One CSS selector per line. Bare words like <code>ad-banner</code> are treated as class names automatically; anything else (<code>#id</code>, <code>[data-x]</code>, <code>div.foo &gt; span</code>) is used as-is. Traverses the whole page recursively, including into open shadow roots.</div>
+      <textarea id="removerSelectors" class="code-area" placeholder="ad-banner&#10;.popup-overlay&#10;#cookie-consent&#10;[data-ad-slot]"></textarea>
+      <div class="row">
+        <button class="secondary-btn" id="removerSaveBtn">Save list</button>
+        <button class="primary-btn" id="removerRunBtn">🗑 Run Now</button>
+      </div>
+      <button class="danger-btn" id="removerDeleteBtn">Delete this domain's list</button>
+
+      <div class="field-block">
+        <div class="field-title">Global hotkey (runs the current domain's list)</div>
+        <div class="row">
+          <div id="removerHotkeyDisplay" class="shortcut-display">No hotkey set</div>
+          <button id="removerRecordHotkey" class="secondary-btn small">Record…</button>
+          <button id="removerClearHotkey" class="secondary-btn small">Clear</button>
+        </div>
+        <div class="hint">Works while the page (or an iframe within it) has focus, and only removes elements from whichever domain's list matches wherever your cursor/focus currently is.</div>
+      </div>
+
+      <div class="section-label" style="margin-top:6px;">Other domains with saved lists</div>
+      <div id="removerOtherDomains" class="script-list"></div>
+    </main>
+
+    <!-- Editor overlay -->
+    <div id="editorOverlay" class="overlay hidden">
+      <div class="editor-panel">
+        <div class="editor-header">
+          <input type="text" id="editName" placeholder="Script name" class="name-input" />
+          <button id="closeEditor" class="icon-btn">✕</button>
+        </div>
+
+        <textarea id="editCode" class="code-area big" placeholder="// your JavaScript here"></textarea>
+
+        <div class="row">
+          <label class="world-label">
+            World:
+            <select id="editWorld">
+              <option value="ISOLATED">Isolated (safer, has extFetch)</option>
+              <option value="MAIN">Main (full page access, has extFetch)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="field-block">
+          <div class="field-title">Run inside an iframe (optional)</div>
+          <input type="text" id="editIframeSel" placeholder="IFRAMESEL — e.g. .watch-iframe or #player" class="text-input" />
+          <div class="hint">If set, the extension finds this iframe on the page, resolves its src URL, and runs the script inside that frame's own JS context instead of the top page.</div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-title">Auto-run on domains</div>
+          <div id="autoRunDomains" class="chip-list"></div>
+          <div class="row">
+            <input type="text" id="newAutoDomain" placeholder="example.com or *.example.com" class="text-input" />
+            <button id="addAutoDomain" class="secondary-btn small">Add</button>
+            <button id="addCurrentDomain" class="secondary-btn small">+ Current site</button>
+          </div>
+        </div>
+
+        <div class="field-block">
+          <div class="field-title">Keyboard shortcut</div>
+          <div class="row">
+            <div id="shortcutDisplay" class="shortcut-display">No shortcut set</div>
+            <button id="recordShortcut" class="secondary-btn small">Record…</button>
+            <button id="clearShortcut" class="secondary-btn small">Clear</button>
+          </div>
+          <label class="checkbox-row">
+            <input type="checkbox" id="shortcutThisDomainOnly" />
+            Only trigger this shortcut on the domain below
+          </label>
+          <input type="text" id="shortcutDomain" placeholder="Leave blank = works on every site" class="text-input" />
+        </div>
+
+        <label class="checkbox-row">
+          <input type="checkbox" id="editPinned" />
+          Pinned (runnable via the global "Run pinned script" shortcut)
+        </label>
+
+        <div class="editor-actions">
+          <button id="runNowBtn" class="secondary-btn">▶ Run Now</button>
+          <button id="deleteScriptBtn" class="danger-btn">Delete</button>
+          <button id="saveScriptBtn" class="primary-btn">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <a href="#" id="openShortcutsPage">Chrome shortcuts settings</a>
+    </footer>
+  </div>
+
+  <script src="popup.js"></script>
+</body>
+</html>
